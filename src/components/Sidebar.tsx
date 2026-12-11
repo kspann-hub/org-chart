@@ -15,7 +15,7 @@ import {
 /** Which screen is open. Lives here because the sidebar is what changes it. */
 export type Page =
   | { kind: 'home' }
-  | { kind: 'all'; mode: 'map' | 'places' }
+  | { kind: 'all'; mode: 'map' | 'places' | 'list' }
   | { kind: 'group'; id: string; mode: 'map' }
   | { kind: 'changes' }
 

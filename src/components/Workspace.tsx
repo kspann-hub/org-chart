@@ -16,6 +16,7 @@ import { downloadBlob, exportChartPng } from '../lib/exportPng'
 import { Sidebar, type Page } from './Sidebar'
 import { Overview } from './Overview'
 import { ReportingMap } from './ReportingMap'
+import { EmployeeList } from './EmployeeList'
 import { ChangesPage } from './ChangesPage'
 import { EditPanel } from './EditPanel'
 import { PersonCard, type PersonContext, type PersonEditor } from './PersonCard'
@@ -416,6 +417,7 @@ export function Workspace(props: Props) {
         onFindMe={findMe}
         direction={direction}
         directionToggle={directionToggle}
+        byId={personCtx.byId}
         places={
           <Suspense fallback={<div className="boot">Loading the map…</div>}>
             <CAMap
@@ -905,8 +907,8 @@ function CompanyPage(props: {
   rows: CompanyRow[]
   total: number
   verticalCount: number
-  mode: 'map' | 'places'
-  onMode: (mode: 'map' | 'places') => void
+  mode: 'map' | 'places' | 'list'
+  onMode: (mode: 'map' | 'places' | 'list') => void
   onBack: () => void
   onOpen: (id: string) => void
   side: React.ReactNode
@@ -919,8 +921,10 @@ function CompanyPage(props: {
   onFindMe?: () => void
   direction: MapDirection
   directionToggle: React.ReactNode
-  /** The CriticalArc map, the page's third view. */
+  /** The CriticalArc map, the page's second view. */
   places: React.ReactNode
+  /** Every seat by id, for the List view's manager column. */
+  byId: Map<string, ChartNode>
 }) {
   const forests = useMemo(
     () => props.rows.map((r) => ({ row: r, forest: buildForest(r.members) })),
@@ -971,7 +975,9 @@ function CompanyPage(props: {
             {props.verticalCount === 1 ? 'vertical' : 'verticals'}.{' '}
             {props.mode === 'map'
               ? 'Use + on any seat to open the level below it.'
-              : "Everyone at their home base, and the projects they're charging time to."}
+              : props.mode === 'list'
+                ? 'Everyone in one list. Filter by department or hire date; click a name for their card.'
+                : "Everyone at their home base, and the projects they're charging time to."}
           </p>
         </div>
         <div className="page-actions">
@@ -996,6 +1002,14 @@ function CompanyPage(props: {
             >
               CriticalArc map
             </button>
+            <button
+              type="button"
+              className="btn"
+              aria-pressed={props.mode === 'list'}
+              onClick={() => props.onMode('list')}
+            >
+              List
+            </button>
           </div>
           {props.mode === 'map' && (
             <>
@@ -1018,6 +1032,15 @@ function CompanyPage(props: {
 
       {props.mode === 'places' ? (
         props.places
+      ) : props.mode === 'list' ? (
+        <MapWithSide side={props.side}>
+          <EmployeeList
+            verticals={props.rows}
+            byId={props.byId}
+            selectedId={props.selectedId}
+            onOpen={props.onOpen}
+          />
+        </MapWithSide>
       ) : (
         <MapWithSide side={props.side}>
         <section className="card pad stack" aria-label="Company reporting map">

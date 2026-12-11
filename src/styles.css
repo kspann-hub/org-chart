@@ -2976,3 +2976,92 @@ a.who-photo:hover .who-li {
 .camap-svg.has-pick .camap-state:not(.is-picked) {
   opacity: 0.35;
 }
+
+/* ------------------------------------------------------- employee list view */
+
+.elist {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* Wide tables scroll inside their card rather than pushing the page sideways. */
+.elist-card {
+  overflow-x: auto;
+}
+
+.elist-table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.elist-table th {
+  padding: 10px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-soft);
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+
+.elist-table td {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.elist-table tbody tr:hover td {
+  background: #25282c;
+}
+
+.elist-table tbody tr.is-on td {
+  background: var(--accent-soft);
+}
+
+.elist-sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-weight: 600;
+}
+
+.elist-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-weight: 500;
+  text-align: left;
+}
+
+.elist-name:hover span {
+  color: var(--accent);
+}
+
+.elist-soft {
+  color: var(--text-soft);
+}
+
+.elist-dept {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.elist-date {
+  white-space: nowrap;
+}
+
+.elist-empty,
+.elist-count {
+  margin: 0;
+  padding: 12px 16px;
+}

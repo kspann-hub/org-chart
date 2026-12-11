@@ -355,6 +355,13 @@ their managers; open any seat with its `+` tab, or **Expand all**.
 **Top-down / Left-to-right** (here and on each vertical) turns the map on its
 side; the choice is remembered per browser.
 
+**List** (the third tab on Full org chart) is everyone in one table: name,
+title, department (their vertical), manager and hire date. One row of filters
+sits above it — search, **Department** and **Hired** (last 90 days, last 12
+months, each recent year, or older). Click a column heading to sort by name or
+hire date; click a name for their card. Each person is listed once, even if
+they hold two seats, and empty seats are left out.
+
 There used to be a pan-and-zoom **Tree view** as well. It was removed in
 November 2026 once the map overviews and the CriticalArc map covered
 everything it did: changing who someone reports to and adding seats now
