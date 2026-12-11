@@ -5,7 +5,7 @@ sees it; a short list of admins can edit it. Data comes from Supabase — the
 roster from `mart.employees` (built by the Ajera pipeline), the chart's shape
 from a table this app owns.
 
-Static site, no server. Hosting is GitHub Pages, database is Supabase.
+Static site, no server. Hosting is Vercel, database is Supabase.
 
 For how the pieces fit together, what Supabase costs to run, and the reasoning
 behind the decisions, see **[ARCHITECTURE.md](ARCHITECTURE.md)**.
@@ -131,9 +131,13 @@ under *Redirect URLs*. Without them the sign-in completes and then dumps
 people somewhere that isn't the app:
 
 ```
-http://localhost:5173/org-chart/
-https://<your-github-username>.github.io/org-chart/
+http://localhost:5173/
+https://<your-vercel-production-domain>/
+https://*-<your-vercel-team-slug>.vercel.app/**
 ```
+
+The third line covers Vercel's preview deployments, which get a new address
+every time. The team slug is the part after `vercel.com/` in the dashboard URL.
 
 #### What stops a personal Gmail account
 
@@ -240,29 +244,28 @@ git commit -m "Org chart"
 gh repo create org-chart --public --source=. --push
 ```
 
-Then, in the new repo on github.com:
+Then on vercel.com: **Add New → Project**, import the repo. It detects Vite on
+its own (build `npm run build`, output `dist`). Before the first build, add two
+**Environment Variables** — the same values as `.env`, because `.env` isn't
+committed — ticked for both **Production** and **Preview**:
 
-- **Settings → Pages → Source**: select **GitHub Actions**.
-- **Settings → Secrets and variables → Actions → New repository secret**, twice
-  — same two values as `.env`, because `.env` isn't committed and the build
-  runner needs them:
-  - `VITE_SUPABASE_URL`
-  - `VITE_SUPABASE_ANON_KEY`
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
 
-Push to `main` and the workflow in
-[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) builds and
-publishes to `https://<username>.github.io/org-chart/`.
+If the project was created before the variables were added, nothing has been
+built yet: **Deployments → ⋯ → Create Deployment**, branch `main`.
 
-If you name the repo something other than `org-chart`, the workflow picks the
-base path up from the repo name automatically — but update `vite.config.ts`'s
-fallback so local `npm run dev` matches.
+From then on, every push to `main` deploys to production, and every other
+branch gets its own preview address. Previews talk to the **same Supabase
+database** as production — an edit made on a preview link is a real edit.
 
 ---
 
 ## Why it's safe to publish the source
 
-GitHub Pages requires a public repo on the free plan, so the code is world
-readable. The data isn't:
+The repo is public, so the code is world readable. (GitHub Pages, the first
+host, required that; Vercel doesn't, so it could be made private — but nothing
+below depends on it staying secret.) The data isn't:
 
 - The **anon key** in the bundle is designed to be public. It identifies the
   project, it doesn't authorise anything.
@@ -293,7 +296,14 @@ watch the network tab before signing in — every query should come back `[]`.
 
 ## Using it
 
-**The landing page** is the whole firm as one circle — every seat at once, no
+**The sidebar** is on every screen: search, **Overview**, **Full org chart**,
+one entry per vertical with its headcount, and at the bottom **Export PNG** and
+**Sign out** (plus **Sync with Ajera** and **Recent changes** for admins).
+Search matches every word you type, in any order; picking a result opens that
+person's vertical on its map overview, scrolled to them, outlined, with their
+card beside it.
+
+**Overview** is the whole firm as one circle — every seat at once, no
 scrolling. Nothing sits at the centre except the firm itself: the verticals are
 peers, and putting the President in the middle would say the opposite. Each
 vertical owns a wedge sized by its headcount, its lead sits on the leadership
@@ -302,11 +312,19 @@ ring, and depth inside the vertical becomes distance from the middle
 in `RING_NAMES` in [`src/lib/circle.ts`](src/lib/circle.ts)).
 
 - **Hover anyone** to light their line back to their vertical's lead, plus
-  their own direct reports. Click to keep it; the panel names their ring and
-  counts what's under them.
-- **Open a vertical** from the buttons beside the circle, or by clicking its
-  coloured band. That's where the tree views live — the circle answers "what
-  does this place look like", the tree answers "who reports to whom".
+  their own direct reports. Click to keep it. The panel beside the circle then
+  shows a lead's team (click a report for their details) or a person's
+  details, with **Show on map** to see them on the CriticalArc map (zoomed to
+  their home base, pin pulsing) and an **×** to close the card. Every
+  card, leads included, lists title, hire date, manager and email; a photo
+  with a LinkedIn badge opens that profile. Hire date needs
+  `supabase/08_hire_date.sql` to have been run, and shows a dash until then.
+  Admins get a pencil on the card that opens the full edit panel in place.
+  It is the same card everywhere: clicking a person on the circle, on a map
+  overview, on the full org chart or on the CriticalArc map all open it.
+- **Open a vertical** from the sidebar, or by clicking its coloured band. The
+  circle answers "what does this place look like"; a vertical answers "who
+  reports to whom". **Key** under the panel explains the rings and outlines.
 - **Teams** folds the outer rings away. Nobody moves when it does: the wedges
   are pinned by headcount, so folding isn't a re-layout.
 - Headshots show on the inner three rings — largest for the leads, smallest for
@@ -317,45 +335,105 @@ in `RING_NAMES` in [`src/lib/circle.ts`](src/lib/circle.ts)).
   flattened into the fourth, and seats belonging to no vertical get their own
   wedge instead of vanishing from a page that claims to show everyone.
 
+**A vertical** opens on its **map overview**: headcount, managers, average
+team size and how many seats need attention (not active in Ajera, or vacant),
+then the reporting line as columns — lead, managers, and each manager's team
+as a compact box of names. Click anyone for their card beside the map; admins
+edit from the pencil on that card.
+
+**Test mode** on the map overview is a sandbox. Drag anyone — managers
+included — onto a person or a team to change who they report to (moves that
+would make someone report to their own team are refused). Click someone to
+select them, then **Add role** to put a new open role under them, or
+**Remove** them; a removed seat's reports move up to its manager. The map and
+the headline numbers redraw as you go, and every change is listed with an
+undo. Nothing is saved — not to the chart, not to
+Ajera — and leaving the page or **Exit test mode** throws the copy away.
+
+**Full org chart** shows every vertical the same way, folded to leads and
+their managers; open any seat with its `+` tab, or **Expand all**.
+**Top-down / Left-to-right** (here and on each vertical) turns the map on its
+side; the choice is remembered per browser.
+
+**List** (the third tab on Full org chart) is everyone in one table: name,
+title, department (their vertical), manager and hire date. One row of filters
+sits above it — search, **Department** and **Hired** (last 90 days, last 12
+months, each recent year, or older). Click a column heading to sort by name or
+hire date; click a name for their card. Each person is listed once, even if
+they hold two seats, and empty seats are left out.
+
+There used to be a pan-and-zoom **Tree view** as well. It was removed in
+November 2026 once the map overviews and the CriticalArc map covered
+everything it did: changing who someone reports to and adding seats now
+happen from the pencil on a card.
+
+**CriticalArc map** (sidebar, or the second tab on Full org chart) puts everyone
+at their home base and every Ajera project at its location: active (teal,
+including WorkHold/Hold), potential (orange, Preliminary/Marketing) and past
+(grey, Closed). Click a pin for who or what is there, a person for their card
+plus the projects they've charged time to in the last two weeks, a project for
+who's on it. Needs `supabase/10_map.sql`.
+
+The bar above the map has its own **search** (picking someone zooms to their
+pin and opens their card) and a **Show** filter: Everyone, Full-time
+travelers, Home base set, or No home base yet. With a filter on, only those
+people keep their pins, and the panel lists them, including anyone who has no
+pin at all. "No home base yet" is the to-do list for whoever fills these in.
+**State** zooms to one state, fades the rest, keeps only that state's pins and
+lists the people placed there; it combines with Show ("California · Full-time
+travelers"). **Whole country** clears it.
+
+- **Home base** is set by an admin on each seat (pencil, then Home base): pick
+  a state, then a city from that state's Census list, which keeps every entry
+  in the same "City, ST" form. Or tick **Full-time traveler**: they have no
+  base, so the map shows them at the project they're charging the most time to
+  and their card says so. Both are stored in `home_base` (a traveler as the
+  text `Full-time traveler`), so no database change was needed. Ajera has no home location, so until it's set the map uses
+  the project location they charged the most hours to in the last 90 days, and
+  the card says "from timesheets".
+- Locations are matched against the Census Bureau's list of US places
+  (`src/data/places.json`), in the browser, with no geocoding service. A
+  location that's only a state sits mid-state; "Multiple" or blank isn't
+  placed, and the summary counts those.
+- Hours per person per project are visible to every signed-in employee. To
+  make them admin-only, see the note at the top of `10_map.sql`.
+
 **Everyone**
 
-- **Find me** jumps to your own box, which is also outlined and tagged *You*.
+- **Find me** (on Full org chart) jumps to your own seat on the map, which is
+  also outlined and tagged *You*.
   This works by matching your login address against Ajera's `employee_email`,
   so it quietly does nothing for anyone whose Ajera email doesn't match the
   address they sign in with.
 - Search by name, title or email. It also searches the Ajera legal name, so
-  looking up "Samuel" still finds the box that displays "Sam". Enter jumps to
-  the first match.
-- Scroll to zoom, drag the background to pan, **Fit** to see the whole thing.
-- The `−` / `+N` bubble on a box collapses or expands that branch.
-- **Top-down / Left-to-right** switches orientation, remembered per browser.
-  Left-to-right is the default because a 76-person top-down tree is roughly
-  18,000px wide — depth becomes width (four or five columns whatever the
-  headcount) and headcount becomes height, which scrolls naturally.
-- **↓ PNG** downloads the current view as an image, including whatever is
-  collapsed and whichever orientation you're in. It's drawn from the layout
+  looking up "Samuel" still finds the box that displays "Sam". Enter opens the
+  first match.
+- **Export PNG** downloads the current vertical (or everyone, one tree per
+  vertical) as a left-to-right reporting chart. It's drawn from the layout
   data onto a canvas at 2× rather than screenshotting the page, so it stays
   sharp when scaled into a deck. A headshot that fails CORS is skipped and
   that card falls back to initials rather than failing the export.
 - **Print** produces a clean copy with the UI chrome stripped out.
 
-**Admins** (an `Admin` chip appears in the header)
+**Admins** (an `Admin` chip appears beside your email in the sidebar)
 
-- **Drag a box onto another** to change who it reports to. Dropping on empty
-  canvas moves it to the top level. Boxes you can't legally drop on — the
-  dragged seat's own reports — dim out.
-- **Click a box** to open the edit panel: swap the person, override the
-  displayed name or title, hide the title, delete the seat. The panel also
-  shows the person's Ajera email and employee type.
+- **Recent changes** is its own page: every edit, newest first, filterable by
+  moves, additions, edits and deletions, each with **Undo**. Beside it, who was
+  added in the last 24 hours and a **Sync now** button.
+
+- **The pencil on any card** opens the edit panel: swap the person, override
+  the displayed name or title, hide the title, change **Reports to**, **Add a
+  report** under them, or delete the seat. The panel also shows the person's
+  Ajera email and employee type.
 - **LinkedIn profile** in that panel puts a small LinkedIn badge on the corner
-  of that person's headshot, on the tree views and in the exported PNG. Anyone
+  of that person's headshot, on their card and in the exported PNG. Anyone
   signed in can click it to open the profile in a new tab; a seat with no link
   simply has no badge. Paste the address from their profile page — with or
   without the `https://`, tracking tails trimmed on save. The link is stored on
   the *seat*, like the photo is, so someone holding several seats needs it on
   each box that should show a badge. The landing-page circle stays plain.
-- **Not on the chart** lists active Ajera people with no box, which is your
-  new-hire queue. Select the box they should report to first, then hit *Add*.
+- **New hires:** open the card of the person they'll report to, pencil, **Add
+  a report**, then pick them in the new seat's editor.
 - Deleting a manager **promotes their reports one level** rather than deleting
   the branch.
 
@@ -398,7 +476,7 @@ admin decides.
 
 | | |
 | --- | --- |
-| GitHub Pages | Free (public repo) |
+| Vercel | ArcLab team's **Pro** plan |
 | Supabase | **Pro**, since 2026-08-26 |
 
 It ran on the free tier until August 2026, when it blew through the plan's 5 GB
